@@ -214,8 +214,8 @@ class TestEtollDataComputation:
             result = await coordinator._poll()
 
         assert result.weekly_spend == 70.00
-        assert result.weekly_excess == 10.00
-        assert result.weekly_claimable == 10.00
+        assert result.weekly_excess == 20.00  # $70 spend - $50 cap
+        assert result.weekly_claimable == 20.00
 
     async def test_rebate_eligible_true_when_claimable_positive(self, mock_client):
         monday = datetime(2026, 5, 4)

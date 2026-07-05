@@ -23,12 +23,12 @@ MIN_SCAN_INTERVAL_MINUTES = 15  # be a friendly citizen — NSW backend is share
 # NSW Toll Relief: tolls paid above this much per week become eligible for
 # rebate. The cap is set by Transport for NSW; users can override it in
 # Options if/when the scheme changes.
-DEFAULT_WEEKLY_CAP_AUD = 60.0
+DEFAULT_WEEKLY_CAP_AUD = 50.0  # dropped from $60 to $50 effective 6 July 2026
 
 # Toll spend above this weekly ceiling earns no additional rebate.
 # The claimable rebate per week is min(max(0, spend - lower), upper - lower).
 DEFAULT_WEEKLY_UPPER_CAP_AUD = 400.0
-MAX_WEEKLY_REBATE_AUD = DEFAULT_WEEKLY_UPPER_CAP_AUD - DEFAULT_WEEKLY_CAP_AUD  # 340.0
+MAX_WEEKLY_REBATE_AUD = DEFAULT_WEEKLY_UPPER_CAP_AUD - DEFAULT_WEEKLY_CAP_AUD  # 350.0
 
 # Maximum total rebate claimable across the whole scheme year.
 DEFAULT_YEARLY_REBATE_CAP_AUD = 5000.0
