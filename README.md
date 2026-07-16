@@ -18,6 +18,7 @@ track to qualify for the NSW Toll Relief weekly rebate.
 | `sensor.etoll_<id>_last_trip_amount` | Amount of the most recent toll event |
 | `sensor.etoll_<id>_last_trip_at` | Timestamp of the most recent toll event |
 | `sensor.etoll_<id>_last_balance_update` | When the eToll backend last refreshed your balance (diagnostic) |
+| `sensor.etoll_<id>_last_successful_sync` | When the integration last polled the API successfully (diagnostic) |
 | `binary_sensor.etoll_<id>_rebate_eligible_this_week` | `on` if `weekly_spend > weekly_cap` |
 
 The `last_trip_amount` sensor's attributes include the concession (`Lane Cove
@@ -49,6 +50,12 @@ The integration:
   to fetch new entries.
 - On first start, paginates up to 1,000 rows back to seed year-to-date
   totals; thereafter polls only enough pages to find new entries.
+- If a poll fails (network error, backend outage, etc.), entities keep
+  reporting their last-known values instead of going `unavailable`, and a
+  persistent notification is raised describing the failure. The notification
+  clears automatically on the next successful poll. The
+  `last_successful_sync` sensor tells you how stale the data currently is.
+  Authentication failures still trigger HA's normal reauth flow.
 
 ## Installation
 

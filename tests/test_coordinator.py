@@ -44,6 +44,7 @@ def _make_coordinator(mock_client, *, account_id: int | None = 1234567):
     coordinator._client = mock_client
     coordinator._activity_cache = {}
     coordinator._first_run = True
+    coordinator._notification_id = f"etoll_sync_failed_{entry.entry_id}"
     coordinator.logger = MagicMock()
     coordinator.data = None
     coordinator.last_update_success = True
@@ -312,3 +313,73 @@ class TestErrorPropagation:
 
         with pytest.raises(UpdateFailed):
             await coordinator._async_update_data()
+
+
+# ---------------------------------------------------------------------------
+# Failure notifications
+# ---------------------------------------------------------------------------
+
+
+class TestFailureNotifications:
+    async def test_etoll_error_creates_persistent_notification(self, mock_client):
+        mock_client.get_account = AsyncMock(side_effect=EtollError("API down"))
+        coordinator = _make_coordinator(mock_client)
+        coordinator._first_run = False
+
+        with (
+            patch(
+                "custom_components.etoll.coordinator.persistent_notification.async_create"
+            ) as mock_create,
+            pytest.raises(UpdateFailed),
+        ):
+            await coordinator._async_update_data()
+
+        mock_create.assert_called_once()
+        _, kwargs = mock_create.call_args
+        assert kwargs["notification_id"] == coordinator._notification_id
+
+    async def test_auth_error_creates_persistent_notification(self, mock_client):
+        mock_client.get_account = AsyncMock(side_effect=EtollAuthError("bad creds"))
+        coordinator = _make_coordinator(mock_client)
+        coordinator._first_run = False
+
+        with (
+            patch(
+                "custom_components.etoll.coordinator.persistent_notification.async_create"
+            ) as mock_create,
+            pytest.raises(ConfigEntryAuthFailed),
+        ):
+            await coordinator._async_update_data()
+
+        mock_create.assert_called_once()
+
+    async def test_successful_poll_dismisses_notification(self, mock_client):
+        entries = [make_toll_entry(1, 1234567, 6.30, datetime(2026, 5, 6))]
+        mock_client.search_account_activity = AsyncMock(return_value=entries)
+        coordinator = _make_coordinator(mock_client)
+
+        with patch(
+            "custom_components.etoll.coordinator.persistent_notification.async_dismiss"
+        ) as mock_dismiss:
+            await coordinator._async_update_data()
+
+        mock_dismiss.assert_called_once_with(coordinator.hass, coordinator._notification_id)
+
+    async def test_failure_notification_mentions_last_known_values(self, mock_client):
+        # First poll succeeds so there is a cached snapshot to reference.
+        entries = [make_toll_entry(1, 1234567, 6.30, datetime(2026, 5, 6))]
+        mock_client.search_account_activity = AsyncMock(return_value=entries)
+        coordinator = _make_coordinator(mock_client)
+        coordinator.data = await coordinator._poll()
+
+        mock_client.get_account = AsyncMock(side_effect=EtollError("API down"))
+        with (
+            patch(
+                "custom_components.etoll.coordinator.persistent_notification.async_create"
+            ) as mock_create,
+            pytest.raises(UpdateFailed),
+        ):
+            await coordinator._async_update_data()
+
+        message = mock_create.call_args[0][1]
+        assert "last known values" in message.lower()

@@ -56,7 +56,8 @@
       "trips_this_year": { "name": "Trips this year" },
       "last_trip_amount": { "name": "Last trip amount" },
       "last_trip_at": { "name": "Last trip at" },
-      "last_balance_update": { "name": "Last balance update" }
+      "last_balance_update": { "name": "Last balance update" },
+      "last_successful_sync": { "name": "Last successful sync" }
     },
     "binary_sensor": {
       "rebate_eligible": { "name": "Rebate eligible (this week)" }

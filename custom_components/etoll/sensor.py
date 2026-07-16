@@ -352,6 +352,18 @@ SENSORS: tuple[EtollSensorDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda d: _to_aware(d.account.last_balance_update),
     ),
+    EtollSensorDescription(
+        key="last_successful_sync",
+        translation_key="last_successful_sync",
+        name="Last successful sync",
+        icon="mdi:sync",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        # `refreshed_at` is only ever set on a successful poll — the
+        # coordinator keeps the previous EtollData snapshot on failure — so
+        # this doubles as "last successful sync" without extra bookkeeping.
+        value_fn=lambda d: _to_aware(d.refreshed_at),
+    ),
 )
 
 
@@ -414,6 +426,14 @@ class EtollSensor(CoordinatorEntity[EtollCoordinator], SensorEntity):
         }
 
     @property
+    def available(self) -> bool:
+        # Keep the last-known value on a failed sync instead of going
+        # unavailable — the coordinator preserves the last successful
+        # EtollData snapshot when a poll fails, so as long as we've had one
+        # successful poll ever, there is a value worth showing.
+        return self.coordinator.data is not None
+
+    @property
     def native_value(self) -> Any:
         if self.coordinator.data is None:
             return None
@@ -457,6 +477,12 @@ class EtollTagSensor(CoordinatorEntity[EtollCoordinator], SensorEntity):
         if self.coordinator.data is None:
             return None
         return self.coordinator.data.tags.get(self._tag_serial)
+
+    @property
+    def available(self) -> bool:
+        # See EtollSensor.available — a failed sync keeps the last-known
+        # per-tag snapshot rather than dropping the entity to unavailable.
+        return self._tag_data() is not None
 
     @property
     def native_value(self) -> Any:

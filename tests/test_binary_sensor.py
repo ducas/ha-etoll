@@ -145,6 +145,22 @@ class TestRebateEligibleBinarySensor:
 
         assert sensor.extra_state_attributes is None
 
+    def test_available_true_when_data_present_even_if_last_update_failed(self):
+        data = _make_etoll_data()
+        coordinator = _make_coordinator(data)
+        coordinator.last_update_success = False
+        sensor = RebateEligibleBinarySensor.__new__(RebateEligibleBinarySensor)
+        sensor.coordinator = coordinator
+
+        assert sensor.available is True
+
+    def test_available_false_when_no_data_ever_synced(self):
+        coordinator = _make_coordinator(None)
+        sensor = RebateEligibleBinarySensor.__new__(RebateEligibleBinarySensor)
+        sensor.coordinator = coordinator
+
+        assert sensor.available is False
+
 
 # ---------------------------------------------------------------------------
 # EtollTagRebateEligibleBinarySensor
@@ -217,3 +233,23 @@ class TestEtollTagRebateEligibleBinarySensor:
         sensor._tag_serial = 98765
 
         assert sensor.extra_state_attributes is None
+
+    def test_available_true_when_tag_present_even_if_last_update_failed(self):
+        tag_data = _make_tag_data()
+        data = _make_etoll_data(tags={98765: tag_data})
+        coordinator = _make_coordinator(data)
+        coordinator.last_update_success = False
+        sensor = EtollTagRebateEligibleBinarySensor.__new__(EtollTagRebateEligibleBinarySensor)
+        sensor.coordinator = coordinator
+        sensor._tag_serial = 98765
+
+        assert sensor.available is True
+
+    def test_available_false_when_tag_not_in_data(self):
+        data = _make_etoll_data(tags={})
+        coordinator = _make_coordinator(data)
+        sensor = EtollTagRebateEligibleBinarySensor.__new__(EtollTagRebateEligibleBinarySensor)
+        sensor.coordinator = coordinator
+        sensor._tag_serial = 98765
+
+        assert sensor.available is False
