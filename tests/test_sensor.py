@@ -207,6 +207,25 @@ class TestEtollSensor:
                 f"Sensor {desc.key} should return None when data is None"
             )
 
+    def test_last_successful_sync_value(self):
+        data = _make_etoll_data()
+        sensor = _make_sensor(_get_sensor_desc("last_successful_sync"), data)
+        value = sensor.native_value
+        assert value is not None
+        assert value.tzinfo is not None
+
+    def test_available_true_when_data_present_even_if_last_update_failed(self):
+        # A failed poll must not drop the entity to unavailable — the
+        # coordinator keeps serving the last-known EtollData snapshot.
+        data = _make_etoll_data()
+        sensor = _make_sensor(_get_sensor_desc("balance"), data)
+        sensor.coordinator.last_update_success = False
+        assert sensor.available is True
+
+    def test_available_false_when_no_data_ever_synced(self):
+        sensor = _make_sensor(_get_sensor_desc("balance"), None)
+        assert sensor.available is False
+
 
 # ---------------------------------------------------------------------------
 # Per-tag sensors
@@ -269,3 +288,13 @@ class TestEtollTagSensor:
             assert sensor.native_value is None, (
                 f"Tag sensor {desc.key} should return None when tag is missing"
             )
+
+    def test_available_true_when_tag_present_even_if_last_update_failed(self):
+        tag = _make_tag_data()
+        sensor = self._make_tag_sensor("weekly_spend", tag)
+        sensor.coordinator.last_update_success = False
+        assert sensor.available is True
+
+    def test_available_false_when_tag_not_in_data(self):
+        sensor = self._make_tag_sensor("weekly_spend", None)
+        assert sensor.available is False

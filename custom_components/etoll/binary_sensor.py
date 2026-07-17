@@ -79,6 +79,13 @@ class RebateEligibleBinarySensor(CoordinatorEntity[EtollCoordinator], BinarySens
         }
 
     @property
+    def available(self) -> bool:
+        # Keep the last-known value on a failed sync instead of going
+        # unavailable — the coordinator preserves the last successful
+        # EtollData snapshot when a poll fails.
+        return self.coordinator.data is not None
+
+    @property
     def is_on(self) -> bool | None:
         if self.coordinator.data is None:
             return None
@@ -126,6 +133,12 @@ class EtollTagRebateEligibleBinarySensor(CoordinatorEntity[EtollCoordinator], Bi
         if self.coordinator.data is None:
             return None
         return self.coordinator.data.tags.get(self._tag_serial)
+
+    @property
+    def available(self) -> bool:
+        # See RebateEligibleBinarySensor.available — a failed sync keeps the
+        # last-known per-tag snapshot rather than dropping the entity.
+        return self._tag_data() is not None
 
     @property
     def is_on(self) -> bool | None:

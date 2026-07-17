@@ -10,6 +10,7 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -120,6 +121,7 @@ class EtollCoordinator(DataUpdateCoordinator[EtollData]):
         # codInvoicingEvent for dedup.
         self._activity_cache: dict[int, ActivityEntry] = {}
         self._first_run = True
+        self._notification_id = f"{DOMAIN}_sync_failed_{entry.entry_id}"
 
     @property
     def account_id(self) -> int | None:
@@ -154,14 +156,43 @@ class EtollCoordinator(DataUpdateCoordinator[EtollData]):
 
     async def _async_update_data(self) -> EtollData:
         try:
-            return await self._poll()
+            data = await self._poll()
         except EtollAuthError as err:
+            self._notify_sync_failure(str(err))
             # Surface as auth failure so HA shows the "reconfigure" button.
             from homeassistant.exceptions import ConfigEntryAuthFailed
 
             raise ConfigEntryAuthFailed(str(err)) from err
         except EtollError as err:
+            self._notify_sync_failure(str(err))
             raise UpdateFailed(str(err)) from err
+        else:
+            self._clear_sync_failure_notification()
+            return data
+
+    def _notify_sync_failure(self, reason: str) -> None:
+        """Raise a persistent notification so the failure is visible to the user.
+
+        Entities keep showing their last-known values on failure (see
+        `available` overrides in sensor.py/binary_sensor.py), so this
+        notification is the only user-visible sign a poll failed.
+        """
+        last_sync = self.data.refreshed_at if self.data else None
+        detail = f"NSW E-Toll sync failed: {reason}."
+        detail += (
+            f" Showing last known values from {last_sync.isoformat()}."
+            if last_sync
+            else " No data has been fetched yet."
+        )
+        persistent_notification.async_create(
+            self.hass,
+            detail,
+            title="NSW E-Toll sync failed",
+            notification_id=self._notification_id,
+        )
+
+    def _clear_sync_failure_notification(self) -> None:
+        persistent_notification.async_dismiss(self.hass, self._notification_id)
 
     async def _poll(self) -> EtollData:
         # Resolve which account to track. If none was pinned in the config
